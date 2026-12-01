@@ -92,7 +92,12 @@ final class HomeKitStore: NSObject, ObservableObject, HMHomeManagerDelegate, HMA
                 )
                 continue
             }
-            guard let state = powerState(for: accessory) else { continue }
+            guard let state = powerState(for: accessory) else {
+                UserDefaults(suiteName: LightingStatusStore.suiteName)?.removeObject(
+                    forKey: LightingStatusStore.key(kind: "device", name: accessory.name)
+                )
+                continue
+            }
             LightingStatusStore.save(state, kind: "device", name: accessory.name)
         }
         let allRooms = homes.flatMap(\.rooms)
@@ -108,9 +113,13 @@ final class HomeKitStore: NSObject, ObservableObject, HMHomeManagerDelegate, HMA
             }
             let lights = room.accessories.filter(isLight)
             let states = lights.compactMap(powerState(for:))
-            if !lights.isEmpty && states.count == lights.count {
-                LightingStatusStore.save(states.allSatisfy { $0 }, kind: "room", name: room.name)
+            guard !lights.isEmpty, states.count == lights.count else {
+                UserDefaults(suiteName: LightingStatusStore.suiteName)?.removeObject(
+                    forKey: LightingStatusStore.key(kind: "room", name: room.name)
+                )
+                continue
             }
+            LightingStatusStore.save(states.allSatisfy { $0 }, kind: "room", name: room.name)
         }
         WidgetCenter.shared.reloadAllTimelines()
     }
