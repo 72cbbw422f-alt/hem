@@ -8,12 +8,19 @@
 - GitHub Actions: disabled by repository owner; no CI result is available for this change.
 - Production branch: `main` (left unchanged)
 - Working branch: `fix/widget-room-state-consistency`
-- Commit: `0cf7369d36664ac9ae3f7585511ae2ae15340cad`
+- Current branch head: `1bd832e483faf25b2aadcd97d9fe548f4548456f`
+- Code commit: `0cf7369d36664ac9ae3f7585511ae2ae15340cad`
+- Documentation commit: `1bd832e483faf25b2aadcd97d9fe548f4548456f`
 - Parent: `a479c8d997e73849233039272a210fe2babe63a3` (widget confirmed-state fix)
 
 ### Changes
+
+Architecture documentation was also corrected to describe the current direct App Intent widget implementation rather than the older deep-link proof of concept. The document explicitly marks physical-device execution and signing as unverified.
+
 File changed:
 - `HEMMAWidget/LightingWidgetIntent.swift`
+- `Docs/ARCHITECTURE.md`
+- `Docs/DEVELOPMENT_LOG.md`
 
 The room toggle now:
 1. Refreshes known device states without converting missing characteristic values into `false`.
