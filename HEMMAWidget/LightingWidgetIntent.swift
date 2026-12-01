@@ -14,6 +14,10 @@ enum LightingStatusStore {
     static func value(kind: String, name: String) -> Bool? {
         UserDefaults(suiteName: suiteName)?.object(forKey: key(kind: kind, name: name)) as? Bool
     }
+
+    static func remove(kind: String, name: String) {
+        UserDefaults(suiteName: suiteName)?.removeObject(forKey: key(kind: kind, name: name))
+    }
 }
 
 struct ToggleWidgetLightIntent: AppIntent {
@@ -76,8 +80,11 @@ private final class WidgetHomeKitController: NSObject, HMHomeManagerDelegate {
                 $0.services.contains(where: { $0.serviceType == HMServiceTypeLightbulb }) &&
                 $0.name.localizedCaseInsensitiveCompare(accessory.name) == .orderedSame
             }.count
-            guard sameNameCount == 1,
-                  let state = powerCharacteristic(for: accessory)?.value as? Bool else { continue }
+            guard sameNameCount == 1 else {
+                LightingStatusStore.remove(kind: "device", name: accessory.name)
+                continue
+            }
+            guard let state = powerCharacteristic(for: accessory)?.value as? Bool else { continue }
             LightingStatusStore.save(state, kind: "device", name: accessory.name)
         }
 
@@ -86,7 +93,10 @@ private final class WidgetHomeKitController: NSObject, HMHomeManagerDelegate {
             let sameNameCount = allRooms.filter {
                 $0.name.localizedCaseInsensitiveCompare(room.name) == .orderedSame
             }.count
-            guard sameNameCount == 1 else { continue }
+            guard sameNameCount == 1 else {
+                LightingStatusStore.remove(kind: "room", name: room.name)
+                continue
+            }
             let lights = room.accessories.filter {
                 $0.services.contains { $0.serviceType == HMServiceTypeLightbulb }
             }
