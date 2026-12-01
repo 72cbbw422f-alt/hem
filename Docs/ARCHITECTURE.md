@@ -51,7 +51,7 @@ SwiftUI screens -> Feature/domain layer -> HomeKit adapter -> Apple Home (includ
 - Device state is saved only after a successful HomeKit write. Unknown characteristic values are not converted into a confirmed off state.
 - The widget is not yet verified on a signed physical device. App Group entitlement behavior, HomeKit authorization in the intent execution context, widget gallery installation and real accessory response must be tested with the intended sideload signing profile.
 - The current implementation is a direct interactive App Intent, not the earlier deep-link proof of concept. The app still contains a legacy hemma://lights/... URL handler for compatibility; the six current widget buttons invoke App Intents directly. Do not describe the direct intent as a verified silent background action until physical-device testing confirms the execution behavior.
-- Current shared widget status keys use kind:name. Therefore device and room names must be unique within their respective object types. The app and widget clear ambiguous name-based snapshots, and both refuse ambiguous name-based toggle targets. A future stable-ID key migration requires a widget configuration migration and must not be introduced as an isolated cache change.
+- Current shared widget status keys use kind:name. Therefore device and room names must be unique within their respective object types. The app and widget clear ambiguous or unknown name-based snapshots, and both refuse ambiguous name-based toggle targets. A future stable-ID key migration requires a widget configuration migration and must not be introduced as an isolated cache change.
 
 ## Explicitly deferred
 - Matter commissioning / pairing.
