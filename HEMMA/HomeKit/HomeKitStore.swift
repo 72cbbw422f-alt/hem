@@ -86,7 +86,13 @@ final class HomeKitStore: NSObject, ObservableObject, HMHomeManagerDelegate, HMA
             let sameNameCount = allAccessories.filter {
                 isLight($0) && $0.name.localizedCaseInsensitiveCompare(accessory.name) == .orderedSame
             }.count
-            guard sameNameCount == 1, let state = powerState(for: accessory) else { continue }
+            guard sameNameCount == 1 else {
+                UserDefaults(suiteName: LightingStatusStore.suiteName)?.removeObject(
+                    forKey: LightingStatusStore.key(kind: "device", name: accessory.name)
+                )
+                continue
+            }
+            guard let state = powerState(for: accessory) else { continue }
             LightingStatusStore.save(state, kind: "device", name: accessory.name)
         }
         let allRooms = homes.flatMap(\.rooms)
@@ -94,7 +100,12 @@ final class HomeKitStore: NSObject, ObservableObject, HMHomeManagerDelegate, HMA
             let sameNameCount = allRooms.filter {
                 $0.name.localizedCaseInsensitiveCompare(room.name) == .orderedSame
             }.count
-            guard sameNameCount == 1 else { continue }
+            guard sameNameCount == 1 else {
+                UserDefaults(suiteName: LightingStatusStore.suiteName)?.removeObject(
+                    forKey: LightingStatusStore.key(kind: "room", name: room.name)
+                )
+                continue
+            }
             let lights = room.accessories.filter(isLight)
             let states = lights.compactMap(powerState(for:))
             if !lights.isEmpty && states.count == lights.count {
