@@ -87,19 +87,27 @@ private final class WidgetHomeKitController: NSObject, HMHomeManagerDelegate {
         }
 
         if kind == "device" {
-            guard let accessory = homes.flatMap(\.accessories).first(where: {
+            let matches = homes.flatMap(\.accessories).filter {
                 $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame &&
                 $0.services.contains { $0.serviceType == HMServiceTypeLightbulb }
-            }) else { throw WidgetLightingError.notFound(name) }
+            }
+            guard !matches.isEmpty else { throw WidgetLightingError.notFound(name) }
+            guard matches.count == 1, let accessory = matches.first else {
+                throw WidgetLightingError.ambiguousDevice(name)
+            }
             let confirmedState = try await toggle(accessory)
             LightingStatusStore.save(confirmedState, kind: "device", name: accessory.name)
             return
         }
 
-        guard kind == "room",
-              let room = homes.flatMap(\.rooms).first(where: {
-                  $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame
-              }) else { throw WidgetLightingError.notFound(name) }
+        guard kind == "room" else { throw WidgetLightingError.notFound(name) }
+        let matchingRooms = homes.flatMap(\.rooms).filter {
+            $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame
+        }
+        guard !matchingRooms.isEmpty else { throw WidgetLightingError.notFound(name) }
+        guard matchingRooms.count == 1, let room = matchingRooms.first else {
+            throw WidgetLightingError.ambiguousRoom(name)
+        }
 
         let lights = room.accessories.filter {
             $0.services.contains { $0.serviceType == HMServiceTypeLightbulb }
@@ -186,6 +194,8 @@ private final class WidgetHomeKitController: NSObject, HMHomeManagerDelegate {
 private enum WidgetLightingError: LocalizedError {
     case notAuthorized
     case notFound(String)
+    case ambiguousDevice(String)
+    case ambiguousRoom(String)
     case noLights(String)
     case unavailable(String)
 
@@ -193,6 +203,8 @@ private enum WidgetLightingError: LocalizedError {
         switch self {
         case .notAuthorized: return "HEMMA saknar behörighet till Apple Hem. Öppna appen och kontrollera HomeKit-åtkomsten."
         case .notFound(let name): return "Hittar ingen lampa eller inget rum med namnet \(name)."
+        case .ambiguousDevice(let name): return "Flera lampor heter \(name). Byt namn så att widgeten kan välja rätt lampa."
+        case .ambiguousRoom(let name): return "Flera rum heter \(name). Byt namn så att widgeten kan välja rätt rum."
         case .noLights(let name): return "Det finns inga lampor i rummet \(name)."
         case .unavailable(let name): return "\(name) kan inte nås eller saknar strömbrytare."
         }
