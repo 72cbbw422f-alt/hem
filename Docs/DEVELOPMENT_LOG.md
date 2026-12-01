@@ -25,10 +25,10 @@ Files changed:
 
 1. Widget device and room lookups now detect multiple case-insensitive name matches and return an explicit error instead of silently choosing the first HomeKit object.
 2. App-side device and room toggle methods use the same ambiguity guard.
-3. App-side name-keyed widget snapshots are written only when the device or room name is unique. This avoids overwriting a shared key based on HomeKit iteration order.
-4. Widget-side status refresh follows the same uniqueness rule and leaves ambiguous keys untouched.
+3. App-side name-keyed widget snapshots are written only when the device or room name is unique. Ambiguous keys are removed from the shared App Group store so a formerly valid but now stale state is not displayed.
+4. Widget-side status refresh follows the same uniqueness rule and removes stale shared keys when a device or room name becomes ambiguous, rather than displaying an old cached state.
 5. Room widget commands reject a room containing lights whose names are duplicated across the HomeKit homes, because the current per-device shared status keys cannot represent those devices independently.
-6. Architecture notes now document the kind:name key limitation and the remaining legacy URL handler. The six current widget shortcuts invoke App Intents directly; the URL handler is retained as compatibility code.
+6. Architecture notes now document the kind:name key limitation and the remaining legacy URL handler. Ambiguous cached keys are actively cleared in both app and widget refresh paths. The six current widget shortcuts invoke App Intents directly; the URL handler is retained as compatibility code.
 
 ### Validation performed
 - Queried current repository metadata, branch list and PR state on GitHub.
