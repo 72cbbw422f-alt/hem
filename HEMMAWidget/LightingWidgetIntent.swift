@@ -68,7 +68,7 @@ private final class WidgetHomeKitController: NSObject, HMHomeManagerDelegate {
         }
 
         let homes = manager.homes
-        // Refresh the shared snapshot so every tile has a current status.
+        // Refresh known device states without turning unknown values into "off".
         for accessory in homes.flatMap(\.accessories) {
             if let state = powerCharacteristic(for: accessory)?.value as? Bool {
                 LightingStatusStore.save(state, kind: "device", name: accessory.name)
@@ -79,10 +79,11 @@ private final class WidgetHomeKitController: NSObject, HMHomeManagerDelegate {
             let lights = room.accessories.filter {
                 $0.services.contains { $0.serviceType == HMServiceTypeLightbulb }
             }
-            if !lights.isEmpty {
-                let isOn = lights.allSatisfy { powerCharacteristic(for: $0)?.value as? Bool == true }
-                LightingStatusStore.save(isOn, kind: "room", name: room.name)
-            }
+            guard !lights.isEmpty else { continue }
+            let states = lights.compactMap { powerCharacteristic(for: $0)?.value as? Bool }
+            // A room snapshot is meaningful only when every light has a known state.
+            guard states.count == lights.count else { continue }
+            LightingStatusStore.save(states.allSatisfy { $0 }, kind: "room", name: room.name)
         }
 
         if kind == "device" {
@@ -104,12 +105,43 @@ private final class WidgetHomeKitController: NSObject, HMHomeManagerDelegate {
             $0.services.contains { $0.serviceType == HMServiceTypeLightbulb }
         }
         guard !lights.isEmpty else { throw WidgetLightingError.noLights(name) }
-        let turnOn = !lights.allSatisfy { powerCharacteristic(for: $0)?.value as? Bool == true }
-        for light in lights where light.isReachable {
-            try await write(turnOn, to: light)
-            LightingStatusStore.save(turnOn, kind: "device", name: light.name)
+
+        // Validate the entire room before issuing writes. Never silently skip an
+        // unreachable light and then claim that the whole room changed.
+        for light in lights {
+            guard light.isReachable,
+                  let characteristic = powerCharacteristic(for: light),
+                  characteristic.value as? Bool != nil else {
+                throw WidgetLightingError.unavailable(light.name)
+            }
         }
+
+        let turnOn = !lights.allSatisfy {
+            powerCharacteristic(for: $0)?.value as? Bool == true
+        }
+
+        for light in lights {
+            do {
+                try await write(turnOn, to: light)
+                // Persist only states acknowledged by HomeKit.
+                LightingStatusStore.save(turnOn, kind: "device", name: light.name)
+            } catch {
+                // Earlier lights may already have changed. Rebuild the room's
+                // all-on snapshot from the last individually confirmed states.
+                refreshRoomSnapshot(room: room, lights: lights)
+                throw error
+            }
+        }
+
         LightingStatusStore.save(turnOn, kind: "room", name: room.name)
+    }
+
+    private func refreshRoomSnapshot(room: HMRoom, lights: [HMAccessory]) {
+        let states = lights.compactMap {
+            LightingStatusStore.value(kind: "device", name: $0.name)
+        }
+        guard states.count == lights.count else { return }
+        LightingStatusStore.save(states.allSatisfy { $0 }, kind: "room", name: room.name)
     }
 
     private func waitUntilReady() async throws {
