@@ -8,9 +8,9 @@
 - GitHub Actions: disabled by repository owner; no CI result is available for this change.
 - Production branch: `main` (left unchanged)
 - Working branch: `fix/widget-room-state-consistency`
-- Current branch head: `1bd832e483faf25b2aadcd97d9fe548f4548456f`
 - Code commit: `0cf7369d36664ac9ae3f7585511ae2ae15340cad`
-- Documentation commit: `1bd832e483faf25b2aadcd97d9fe548f4548456f`
+- Architecture documentation commit: `1bd832e483faf25b2aadcd97d9fe548f4548456f`
+- Development log: maintained on this branch
 - Parent: `a479c8d997e73849233039272a210fe2babe63a3` (widget confirmed-state fix)
 
 ### Changes
