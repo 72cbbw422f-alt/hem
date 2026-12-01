@@ -1,51 +1,57 @@
 # Development log
 
-## 2026-12-01 — Widget room-state consistency
+## 2026-12-01 — Widget state reliability and HomeKit target resolution
 
-### Repository status
-- Repository: `72cbbw422f-alt/hem`
-- Visibility: private
-- GitHub Actions: disabled by repository owner; no CI result is available for this change.
-- Production branch: `main` (left unchanged)
-- Working branch: `fix/widget-room-state-consistency`
-- Code commit: `0cf7369d36664ac9ae3f7585511ae2ae15340cad`
-- Architecture documentation commit: `1bd832e483faf25b2aadcd97d9fe548f4548456f`
-- Development log: maintained on this branch
-- Parent: `a479c8d997e73849233039272a210fe2babe63a3` (widget confirmed-state fix)
+### Repository and branch status
+- Repository: 72cbbw422f-alt/hem (private).
+- Default/production branch: main; left unchanged.
+- Working branch: fix/widget-room-state-consistency.
+- Branch parent: a479c8d997e73849233039272a210fe2babe63a3 (fix/widget-confirmed-device-state).
+- Before this follow-up, the branch was five commits ahead of its parent. The follow-up adds separate commits; compare GitHub for the current head.
+- PR #1 and PR #2 remain separate draft PRs. Neither was merged or modified.
+- GitHub Actions are disabled by the repository owner. No new Actions run was started.
 
-### Changes
+### Changes already present on the branch
+- HEMMAWidget/LightingWidgetIntent.swift: widget device state is persisted only after HomeKit acknowledges the write; unknown values are not coerced to off.
+- HEMMAWidget/LightingWidgetIntent.swift: room toggles validate all lights before writing, persist each acknowledged device state, and rebuild the room snapshot after a partial failure.
+- Docs/ARCHITECTURE.md: corrected the widget description to match the direct App Intent implementation and documented that physical-device execution remains unverified.
 
-Architecture documentation was also corrected to describe the current direct App Intent widget implementation rather than the older deep-link proof of concept. The document explicitly marks physical-device execution and signing as unverified.
+### Changes in this follow-up
+Files changed:
+- HEMMAWidget/LightingWidgetIntent.swift
+- HEMMA/HomeKit/HomeKitStore.swift
+- Docs/ARCHITECTURE.md
+- Docs/DEVELOPMENT_LOG.md
 
-File changed:
-- `HEMMAWidget/LightingWidgetIntent.swift`
-- `Docs/ARCHITECTURE.md`
-- `Docs/DEVELOPMENT_LOG.md`
+1. Widget device and room lookups now detect multiple case-insensitive name matches and return an explicit error instead of silently choosing the first HomeKit object.
+2. App-side device and room toggle methods use the same ambiguity guard.
+3. App-side name-keyed widget snapshots are written only when the device or room name is unique. This avoids overwriting a shared key based on HomeKit iteration order.
+4. Widget-side status refresh follows the same uniqueness rule and leaves ambiguous keys untouched.
+5. Room widget commands reject a room containing lights whose names are duplicated across the HomeKit homes, because the current per-device shared status keys cannot represent those devices independently.
+6. Architecture notes now document the kind:name key limitation and the remaining legacy URL handler. The six current widget shortcuts invoke App Intents directly; the URL handler is retained as compatibility code.
 
-The room toggle now:
-1. Refreshes known device states without converting missing characteristic values into `false`.
-2. Writes a room snapshot only when every light in that room has a known state.
-3. Checks that every light is reachable and has a readable power-state characteristic before issuing any room writes.
-4. No longer silently skips unreachable lights while reporting the room as successfully toggled.
-5. Persists each device's new state only after HomeKit acknowledges that device's write.
-6. If a later write fails after earlier lights have succeeded, rebuilds the room's all-on snapshot from the last individually confirmed device states before propagating the error.
+### Validation performed
+- Queried current repository metadata, branch list and PR state on GitHub.
+- Compared fix/widget-room-state-consistency against its parent; the pre-follow-up comparison showed five commits ahead and no commits behind.
+- Read the current widget, app HomeKit store, root view, project configuration and architecture documentation before changing code.
+- Verified each source replacement against the current file content before committing it.
+- No Xcode build, simulator test, unit test, or physical HomeKit test was run. GitHub Actions are disabled, and the agreed build/test window remains the end of December 2026.
+- These changes are source-reviewed only; they are not build-verified or device-verified.
 
-### Validation
-- GitHub compare confirms this branch is one commit ahead of its parent and changes only the file listed above.
-- `project.yml` was inspected; the app and widget targets both compile the shared widget intent source, with iOS deployment target 17.0 and Swift 5 language mode.
-- No Xcode build, simulator test, or physical HomeKit test was run. GitHub Actions is disabled.
-- The change is therefore code-reviewed at source level, but not build-verified or device-verified.
-
-### Test plan for the next build window
+### Required verification in the planned build window
 1. Build the integrated app and widget from the selected integration branch.
-2. Toggle a room where every light is reachable; verify all lights and widget tiles.
-3. Make one room light unreachable before toggling; verify no other light is written and no false room-success state is saved.
-4. Force a write failure after at least one successful write; verify individual snapshots reflect only acknowledged writes and the room state is recalculated from those snapshots.
-5. Verify single-device toggles still persist only after successful HomeKit writes.
-6. Verify widget timeline refresh and state after app-side changes.
+2. Verify a unique-name device shortcut toggles the intended accessory and only persists the state after a successful HomeKit write.
+3. Verify duplicate device names fail safely without writing to either accessory.
+4. Verify duplicate room names fail safely without toggling either room.
+5. Verify widget state refresh does not overwrite ambiguous name keys.
+6. Verify room preflight rejects unreachable lights and duplicate device names before any writes.
+7. Verify partial room-write failure preserves only acknowledged per-device states and recalculates the room snapshot.
+8. Verify app-side and external HomeKit changes update the widget timeline and shared state.
+9. Verify App Group entitlements, HomeKit authorization, widget gallery installation and actual execution behavior on the intended signed device.
 
-### Remaining
-- Build verification is pending until the planned build window.
-- Physical HomeKit behavior must be tested on the user's actual home setup.
-- Do not merge this branch or alter `main` without explicit approval.
-- Keep the existing widget-state PR and CI-workflow PR separate until the integration plan is reviewed.
+### Remaining / constraints
+- Build and runtime verification are pending until the planned end-of-December test window.
+- The current name-keyed status model is intentionally retained to avoid breaking the six existing widget shortcuts. A stable HomeKit UUID-based key migration needs a coordinated widget configuration migration.
+- The legacy URL handler in RootView.swift remains for compatibility; it is not the path used by the current widget buttons.
+- Do not merge this branch or alter main without explicit approval.
+- Keep the existing widget behavior PR and CI workflow PR separate until the integration sequence is agreed.
