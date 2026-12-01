@@ -84,7 +84,10 @@ private final class WidgetHomeKitController: NSObject, HMHomeManagerDelegate {
                 LightingStatusStore.remove(kind: "device", name: accessory.name)
                 continue
             }
-            guard let state = powerCharacteristic(for: accessory)?.value as? Bool else { continue }
+            guard let state = powerCharacteristic(for: accessory)?.value as? Bool else {
+                LightingStatusStore.remove(kind: "device", name: accessory.name)
+                continue
+            }
             LightingStatusStore.save(state, kind: "device", name: accessory.name)
         }
 
@@ -103,7 +106,10 @@ private final class WidgetHomeKitController: NSObject, HMHomeManagerDelegate {
             guard !lights.isEmpty else { continue }
             let states = lights.compactMap { powerCharacteristic(for: $0)?.value as? Bool }
             // A room snapshot is meaningful only when every light has a known state.
-            guard states.count == lights.count else { continue }
+            guard states.count == lights.count else {
+                LightingStatusStore.remove(kind: "room", name: room.name)
+                continue
+            }
             LightingStatusStore.save(states.allSatisfy { $0 }, kind: "room", name: room.name)
         }
 
