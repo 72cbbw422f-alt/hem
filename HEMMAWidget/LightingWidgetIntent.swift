@@ -68,14 +68,25 @@ private final class WidgetHomeKitController: NSObject, HMHomeManagerDelegate {
         }
 
         let homes = manager.homes
-        // Refresh known device states without turning unknown values into "off".
-        for accessory in homes.flatMap(\.accessories) {
-            if let state = powerCharacteristic(for: accessory)?.value as? Bool {
-                LightingStatusStore.save(state, kind: "device", name: accessory.name)
-            }
+        // Name-based widget keys are safe only when a name resolves to one object.
+        // Leave ambiguous keys untouched rather than letting iteration order win.
+        let allAccessories = homes.flatMap(\.accessories)
+        for accessory in allAccessories where accessory.services.contains(where: { $0.serviceType == HMServiceTypeLightbulb }) {
+            let sameNameCount = allAccessories.filter {
+                $0.services.contains(where: { $0.serviceType == HMServiceTypeLightbulb }) &&
+                $0.name.localizedCaseInsensitiveCompare(accessory.name) == .orderedSame
+            }.count
+            guard sameNameCount == 1,
+                  let state = powerCharacteristic(for: accessory)?.value as? Bool else { continue }
+            LightingStatusStore.save(state, kind: "device", name: accessory.name)
         }
 
-        for room in homes.flatMap(\.rooms) {
+        let allRooms = homes.flatMap(\.rooms)
+        for room in allRooms {
+            let sameNameCount = allRooms.filter {
+                $0.name.localizedCaseInsensitiveCompare(room.name) == .orderedSame
+            }.count
+            guard sameNameCount == 1 else { continue }
             let lights = room.accessories.filter {
                 $0.services.contains { $0.serviceType == HMServiceTypeLightbulb }
             }
@@ -113,6 +124,18 @@ private final class WidgetHomeKitController: NSObject, HMHomeManagerDelegate {
             $0.services.contains { $0.serviceType == HMServiceTypeLightbulb }
         }
         guard !lights.isEmpty else { throw WidgetLightingError.noLights(name) }
+
+        // Every device status is keyed by name in the shared widget store.
+        // Reject duplicate names before a bulk command can create ambiguous snapshots.
+        let allLights = homes.flatMap(\.accessories).filter {
+            $0.services.contains { $0.serviceType == HMServiceTypeLightbulb }
+        }
+        for light in lights {
+            let sameNameCount = allLights.filter {
+                $0.name.localizedCaseInsensitiveCompare(light.name) == .orderedSame
+            }.count
+            guard sameNameCount == 1 else { throw WidgetLightingError.ambiguousDevice(light.name) }
+        }
 
         // Validate the entire room before issuing writes. Never silently skip an
         // unreachable light and then claim that the whole room changed.
