@@ -81,10 +81,20 @@ final class HomeKitStore: NSObject, ObservableObject, HMHomeManagerDelegate, HMA
     }
 
     private func persistWidgetLightingStates() {
-        for accessory in homes.flatMap(\.accessories) where isLight(accessory) {
-            if let state = powerState(for: accessory) { LightingStatusStore.save(state, kind: "device", name: accessory.name) }
+        let allAccessories = homes.flatMap(\.accessories)
+        for accessory in allAccessories where isLight(accessory) {
+            let sameNameCount = allAccessories.filter {
+                isLight($0) && $0.name.localizedCaseInsensitiveCompare(accessory.name) == .orderedSame
+            }.count
+            guard sameNameCount == 1, let state = powerState(for: accessory) else { continue }
+            LightingStatusStore.save(state, kind: "device", name: accessory.name)
         }
-        for room in homes.flatMap(\.rooms) {
+        let allRooms = homes.flatMap(\.rooms)
+        for room in allRooms {
+            let sameNameCount = allRooms.filter {
+                $0.name.localizedCaseInsensitiveCompare(room.name) == .orderedSame
+            }.count
+            guard sameNameCount == 1 else { continue }
             let lights = room.accessories.filter(isLight)
             let states = lights.compactMap(powerState(for:))
             if !lights.isEmpty && states.count == lights.count {
@@ -434,10 +444,16 @@ final class HomeKitStore: NSObject, ObservableObject, HMHomeManagerDelegate, HMA
     }
 
     func toggleLight(named name: String) {
-        guard let accessory = lightAccessories.first(where: {
+        let matches = lightAccessories.filter {
             $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame
-        }) else {
+        }
+        guard !matches.isEmpty else {
             errorMessage = "Hittar ingen lampa med namnet \(name)."
+            revision += 1
+            return
+        }
+        guard matches.count == 1, let accessory = matches.first else {
+            errorMessage = "Flera lampor heter \(name). Byt namn så att HEMMA kan välja rätt lampa."
             revision += 1
             return
         }
@@ -450,10 +466,16 @@ final class HomeKitStore: NSObject, ObservableObject, HMHomeManagerDelegate, HMA
     }
 
     func toggleRoom(named name: String) {
-        guard let room = homes.flatMap(\.rooms).first(where: {
+        let matches = homes.flatMap(\.rooms).filter {
             $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame
-        }) else {
+        }
+        guard !matches.isEmpty else {
             errorMessage = "Hittar inget rum med namnet \(name)."
+            revision += 1
+            return
+        }
+        guard matches.count == 1, let room = matches.first else {
+            errorMessage = "Flera rum heter \(name). Byt namn så att HEMMA kan välja rätt rum."
             revision += 1
             return
         }
