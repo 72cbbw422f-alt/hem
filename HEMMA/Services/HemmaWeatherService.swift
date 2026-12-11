@@ -51,7 +51,17 @@ final class HemmaWeatherService: ObservableObject {
                 throw URLError(.badServerResponse)
             }
             let decoder = JSONDecoder()
-            decoder.dateDecodingStrategy = .iso8601
+            decoder.dateDecodingStrategy = .custom { decoder in
+                let container = try decoder.singleValueContainer()
+                let rawValue = try container.decode(String.self)
+                let fractional = ISO8601DateFormatter()
+                fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+                if let date = fractional.date(from: rawValue) { return date }
+                let standard = ISO8601DateFormatter()
+                standard.formatOptions = [.withInternetDateTime]
+                if let date = standard.date(from: rawValue) { return date }
+                throw DecodingError.dataCorruptedError(in: container, debugDescription: "Ogiltigt datumformat från SMHI.")
+            }
             let forecast = try decoder.decode(ForecastResponse.self, from: data)
             guard let entry = forecast.timeSeries.first else { throw URLError(.cannotParseResponse) }
             func value(_ name: String) -> Double? {
