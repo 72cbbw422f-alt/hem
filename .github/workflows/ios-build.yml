@@ -2,7 +2,7 @@ name: iOS build
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feature/homeboard-dashboard]
     paths:
       - "HEMMA/**"
       - "HEMMAWidget/**"
@@ -52,11 +52,11 @@ jobs:
           mkdir -p build/Payload
           cp -R build/DerivedData/Build/Products/Debug-iphoneos/HEMMA.app build/Payload/
           cd build
-          /usr/bin/zip -qry HEMMA-unsigned.ipa Payload
+          /usr/bin/zip -qry HomeBoard-unsigned.ipa Payload
       - name: Upload unsigned IPA
         uses: actions/upload-artifact@v4
         with:
-          name: HEMMA-unsigned-IPA
+          name: HomeBoard-unsigned-IPA
           path: build/HEMMA-unsigned.ipa
           if-no-files-found: error
           retention-days: 14
