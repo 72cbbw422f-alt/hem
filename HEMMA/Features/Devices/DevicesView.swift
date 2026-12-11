@@ -25,7 +25,7 @@ struct DevicesView: View {
                     if store.isLoading {
                         info("Ansluter till Apple Hem", detail: "Hämtar dina tillbehör.")
                     } else if !store.isAuthorized {
-                        info("Åtkomst till Apple Hem saknas", detail: "Tillåt HEMMA att komma åt ditt hem i iPhone-inställningarna och försök igen.")
+                        info("Åtkomst till Apple Hem saknas", detail: "Tillåt HomeBoard att komma åt ditt hem i iPhone-inställningarna och försök igen.")
                     } else if accessories.isEmpty {
                         info("Inga enheter hittades", detail: "När Apple Hem har tillbehör visas de här.")
                     } else {
@@ -95,7 +95,7 @@ struct DevicesView: View {
                 Circle()
                     .fill(store.isAuthorized ? Color.green : HEMMATheme.secondaryText)
                     .frame(width: 7, height: 7)
-                Text(store.isAuthorized ? "APPLE HEM ANSLUTET" : "SMARTA HEMMET")
+                Text(store.isAuthorized ? "HOMEBOARD · ANSLUTET" : "HOMEBOARD · ENHETER")
                     .font(.caption.weight(.bold))
                     .tracking(1.5)
                     .foregroundStyle(HEMMATheme.secondaryText)
