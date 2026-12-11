@@ -2,11 +2,11 @@ import SwiftUI
 import WidgetKit
 
 private enum HEMMAWidgetStyle {
-    static let background = Color(red: 0.035, green: 0.032, blue: 0.030)
-    static let surface = Color(red: 0.145, green: 0.124, blue: 0.105)
+    static let background = Color(red: 0.035, green: 0.055, blue: 0.085)
+    static let surface = Color(red: 0.075, green: 0.105, blue: 0.150)
     static let amber = Color(red: 1.0, green: 0.69, blue: 0.31)
-    static let muted = Color(red: 0.48, green: 0.46, blue: 0.43)
-    static let secondary = Color(red: 0.665, green: 0.635, blue: 0.590)
+    static let muted = Color(red: 0.390, green: 0.520, blue: 0.820)
+    static let secondary = Color(red: 0.635, green: 0.690, blue: 0.765)
 }
 
 struct HEMMAWidgetEntry: TimelineEntry {
@@ -54,7 +54,7 @@ struct HEMMALightingWidget: Widget {
                                    startPoint: .topLeading, endPoint: .bottomTrailing)
                 }
         }
-        .configurationDisplayName("HEMMA – Belysning")
+        .configurationDisplayName("HomeBoard – Belysning")
         .description("Sex genvägar till dina lampor och rum.")
         .supportedFamilies([.systemMedium, .systemLarge])
     }
@@ -78,7 +78,7 @@ private struct HEMMALightingWidgetView: View {
             HStack(spacing: 6) {
                 Image(systemName: "lightbulb.2.fill")
                     .foregroundStyle(HEMMAWidgetStyle.amber)
-                Text("HEMMA")
+                Text("HOMEBOARD")
                     .font(.system(size: 10, weight: .bold))
                     .tracking(1.3)
                     .foregroundStyle(.white)
