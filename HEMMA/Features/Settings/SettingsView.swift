@@ -4,9 +4,8 @@ struct SettingsView: View {
     @EnvironmentObject private var store: HomeKitStore
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
                     Text("HomeBoard")
                         .font(.largeTitle.bold())
                         .foregroundStyle(HEMMATheme.warmWhite)
