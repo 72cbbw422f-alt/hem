@@ -47,7 +47,7 @@ private final class WidgetHomeKitController: NSObject, HMHomeManagerDelegate {
     static let shared = WidgetHomeKitController()
     private let manager = HMHomeManager()
     private var isReady = false
-    private var readyWaiters: [CheckedContinuation<Void, Error>] = []
+    private var readyWaiters: [UUID: CheckedContinuation<Void, Error>] = [:]
 
     private override init() {
         super.init()
@@ -56,7 +56,7 @@ private final class WidgetHomeKitController: NSObject, HMHomeManagerDelegate {
 
     func homeManagerDidUpdateHomes(_ manager: HMHomeManager) {
         isReady = true
-        let waiters = readyWaiters
+        let waiters = readyWaiters.values
         readyWaiters.removeAll()
         waiters.forEach { $0.resume() }
     }
@@ -115,8 +115,23 @@ private final class WidgetHomeKitController: NSObject, HMHomeManagerDelegate {
 
     private func waitUntilReady() async throws {
         if isReady { return }
+
+        let waiterID = UUID()
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            readyWaiters.append(continuation)
+            readyWaiters[waiterID] = continuation
+
+            // Do not leave a widget action waiting forever if HomeKit never
+            // completes its initial home load. Remove before resuming so a
+            // late delegate callback cannot resume it a second time.
+            Task { @MainActor [weak self] in
+                do {
+                    try await Task.sleep(nanoseconds: 15_000_000_000)
+                } catch {
+                    return
+                }
+                guard let continuation = self?.readyWaiters.removeValue(forKey: waiterID) else { return }
+                continuation.resume(throwing: WidgetLightingError.timedOut)
+            }
         }
     }
 
@@ -153,10 +168,11 @@ private enum WidgetLightingError: LocalizedError {
     case notFound(String)
     case noLights(String)
     case unavailable(String)
+    case timedOut
 
     var errorDescription: String? {
         switch self {
-        case .notAuthorized: return "HEMMA saknar behörighet till Apple Hem. Öppna appen och kontrollera HomeKit-åtkomsten."
+        case .notAuthorized: return "HomeBoard saknar behörighet till Apple Hem. Öppna appen och kontrollera HomeKit-åtkomsten."
         case .notFound(let name): return "Hittar ingen lampa eller inget rum med namnet \(name)."
         case .noLights(let name): return "Det finns inga lampor i rummet \(name)."
         case .unavailable(let name): return "\(name) kan inte nås eller saknar strömbrytare."

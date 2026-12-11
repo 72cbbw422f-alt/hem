@@ -10,9 +10,9 @@ struct RootView: View {
             HEMMATheme.background.ignoresSafeArea()
             TabView {
                 DashboardView()
-                    .tabItem { Label("Hem", systemImage: "house.fill") }
+                    .tabItem { Label("Översikt", systemImage: "house.fill") }
                 RoomsView()
-                    .tabItem { Label("Rum", systemImage: "square.grid.2x2.fill") }
+                    .tabItem { Label("Belysning", systemImage: "square.grid.2x2.fill") }
                 DevicesView()
                     .tabItem { Label("Enheter", systemImage: "lightbulb.2") }
                 ScenesView()
@@ -55,7 +55,7 @@ struct RootView: View {
         .onChange(of: homeStore.isAuthorized) { _, _ in
             performPendingWidgetActionIfPossible()
         }
-        .alert("HEMMA – belysning", isPresented: Binding(
+        .alert("HomeBoard – belysning", isPresented: Binding(
             get: { homeStore.errorMessage != nil },
             set: { if !$0 { homeStore.clearErrorMessage() } }
         )) {

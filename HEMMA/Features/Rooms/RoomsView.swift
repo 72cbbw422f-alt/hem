@@ -10,15 +10,15 @@ struct RoomsView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 23) {
                     VStack(alignment: .leading, spacing: 7) {
-                        Text("DITT HEM")
+                        Text("HOMEBOARD · DITT HEM")
                             .font(.caption.weight(.bold))
                             .tracking(1.7)
                             .foregroundStyle(HEMMATheme.amber)
-                        Text("Rum")
+                        Text("Belysning")
                             .font(.system(size: 36, weight: .bold, design: .rounded))
                             .tracking(-0.8)
                             .foregroundStyle(HEMMATheme.warmWhite)
-                        Text("Varje rum, precis där du behöver det.")
+                        Text("Se vad som lyser och styr varje rum.")
                             .font(.subheadline)
                             .foregroundStyle(HEMMATheme.secondaryText)
                     }
@@ -26,7 +26,7 @@ struct RoomsView: View {
                     if store.isLoading {
                         messageCard("Ansluter till Apple Hem", detail: "Hämtar dina rum.")
                     } else if !store.isAuthorized {
-                        messageCard("Åtkomst till Apple Hem saknas", detail: "Tillåt HEMMA att komma åt ditt hem i iPhone-inställningarna och försök igen.")
+                        messageCard("Apple Hem är inte anslutet", detail: "Tillåt HomeBoard att komma åt ditt hem i iPhone-inställningarna och försök igen.")
                     } else if store.homes.isEmpty {
                         messageCard("Inga rum hittades", detail: "Kontrollera att ditt hem är konfigurerat i Apples Hem-app.")
                     } else {
@@ -90,7 +90,7 @@ struct RoomsView: View {
                     Text(room.name).font(.headline.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
                     HStack(spacing: 5) {
                         Image(systemName: "lightbulb.fill").font(.caption2)
-                        Text("\(room.accessories.filter(store.isLight).count) lampor").font(.caption)
+                        Text(roomLightingSummary(room)).font(.caption)
                     }
                     .foregroundStyle(.white.opacity(0.82))
                 }
@@ -123,6 +123,12 @@ struct RoomsView: View {
             .shadow(color: .black.opacity(0.22), radius: 10, y: 5)
         }
         .buttonStyle(.plain)
+    }
+
+    private func roomLightingSummary(_ room: HMRoom) -> String {
+        let lights = room.accessories.filter(store.isLight)
+        let onCount = lights.filter { store.powerState(for: $0) == true }.count
+        return lights.isEmpty ? "Inga lampor" : "\(onCount) av \(lights.count) tända"
     }
 
     private func roomGradient(for name: String) -> LinearGradient {
