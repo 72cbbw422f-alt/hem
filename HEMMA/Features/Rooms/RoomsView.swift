@@ -128,7 +128,7 @@ struct RoomsView: View {
     private func roomLightingSummary(_ room: HMRoom) -> String {
         let lights = room.accessories.filter(store.isLight)
         let onCount = lights.filter { store.powerState(for: $0) == true }.count
-        return lights.isEmpty ? "Inga lampor" : "\\(onCount) av \\(lights.count) tända"
+        return lights.isEmpty ? "Inga lampor" : "\(onCount) av \(lights.count) tända"
     }
 
     private func roomGradient(for name: String) -> LinearGradient {
