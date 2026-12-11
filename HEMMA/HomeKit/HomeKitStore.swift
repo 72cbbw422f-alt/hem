@@ -33,7 +33,7 @@ final class HomeKitStore: NSObject, ObservableObject, HMHomeManagerDelegate, HMA
         pruneDeletedFavoriteRooms()
         isAuthorized = manager.authorizationStatus.contains(.authorized)
         isLoading = false
-        errorMessage = isAuthorized ? nil : "HEMMA saknar behörighet till Apple Hem. Kontrollera appens integritetsinställningar."
+        errorMessage = isAuthorized ? nil : "HomeBoard saknar behörighet till Apple Hem. Kontrollera appens integritetsinställningar."
         persistWidgetLightingStates()
         revision += 1
     }
@@ -63,7 +63,7 @@ final class HomeKitStore: NSObject, ObservableObject, HMHomeManagerDelegate, HMA
         }
         pruneDeletedFavoriteRooms()
         isAuthorized = manager.authorizationStatus.contains(.authorized)
-        errorMessage = isAuthorized ? nil : "HEMMA saknar behörighet till Apple Hem. Kontrollera appens integritetsinställningar."
+        errorMessage = isAuthorized ? nil : "HomeBoard saknar behörighet till Apple Hem. Kontrollera appens integritetsinställningar."
         persistWidgetLightingStates()
         revision += 1
     }
@@ -175,7 +175,7 @@ final class HomeKitStore: NSObject, ObservableObject, HMHomeManagerDelegate, HMA
         }
         isAuthorized = manager.authorizationStatus.contains(.authorized)
         isLoading = false
-        errorMessage = isAuthorized ? nil : "HEMMA saknar behörighet till Apple Hem. Kontrollera appens integritetsinställningar."
+        errorMessage = isAuthorized ? nil : "HomeBoard saknar behörighet till Apple Hem. Kontrollera appens integritetsinställningar."
         requestFreshLightingStates()
         revision += 1
     }
