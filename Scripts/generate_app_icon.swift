@@ -7,13 +7,13 @@ image.lockFocus()
 
 let bounds = NSRect(x: 0, y: 0, width: canvas, height: canvas)
 NSGradient(colors: [
-    NSColor(calibratedRed: 0.16, green: 0.085, blue: 0.045, alpha: 1),
-    NSColor(calibratedRed: 0.045, green: 0.035, blue: 0.03, alpha: 1),
-    NSColor(calibratedRed: 0.018, green: 0.018, blue: 0.02, alpha: 1)
+    NSColor(calibratedRed: 0.075, green: 0.105, blue: 0.150, alpha: 1),
+    NSColor(calibratedRed: 0.035, green: 0.055, blue: 0.085, alpha: 1),
+    NSColor(calibratedRed: 0.020, green: 0.030, blue: 0.050, alpha: 1)
 ])!.draw(in: bounds, angle: 90)
 
 let warmGlow = NSBezierPath(ovalIn: NSRect(x: 170, y: 170, width: 684, height: 684))
-NSColor(calibratedRed: 0.95, green: 0.43, blue: 0.12, alpha: 0.12).setFill()
+NSColor(calibratedRed: 1.0, green: 0.69, blue: 0.31, alpha: 0.12).setFill()
 warmGlow.fill()
 
 let gold = NSColor(calibratedRed: 1.0, green: 0.68, blue: 0.30, alpha: 1)
