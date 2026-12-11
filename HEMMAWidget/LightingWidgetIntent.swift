@@ -156,7 +156,7 @@ private enum WidgetLightingError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .notAuthorized: return "HEMMA saknar behörighet till Apple Hem. Öppna appen och kontrollera HomeKit-åtkomsten."
+        case .notAuthorized: return "HomeBoard saknar behörighet till Apple Hem. Öppna appen och kontrollera HomeKit-åtkomsten."
         case .notFound(let name): return "Hittar ingen lampa eller inget rum med namnet \(name)."
         case .noLights(let name): return "Det finns inga lampor i rummet \(name)."
         case .unavailable(let name): return "\(name) kan inte nås eller saknar strömbrytare."
