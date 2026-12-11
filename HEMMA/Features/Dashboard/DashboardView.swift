@@ -61,9 +61,17 @@ struct DashboardView: View {
                     .font(.system(size: 17, weight: .bold, design: .rounded))
                     .foregroundStyle(HEMMATheme.amber)
                 Spacer()
-                Image(systemName: "gearshape")
-                    .font(.system(size: 19, weight: .medium))
-                    .foregroundStyle(HEMMATheme.secondaryText)
+                NavigationLink {
+                    SettingsView()
+                } label: {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 19, weight: .medium))
+                        .foregroundStyle(HEMMATheme.secondaryText)
+                        .padding(8)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Inställningar")
             }
             .padding(.bottom, 13)
 
