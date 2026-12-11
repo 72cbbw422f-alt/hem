@@ -4,393 +4,332 @@ import HomeKit
 struct DashboardView: View {
     @EnvironmentObject private var homeStore: HomeKitStore
 
-    private var allRooms: [HMRoom] {
-        homeStore.homes.flatMap(homeStore.visibleRooms(in:)).sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    private var lights: [HMAccessory] { homeStore.lightAccessories }
+    private var lightsOn: Int { lights.filter { homeStore.powerState(for: $0) == true }.count }
+    private var activeAutomations: [(home: HMHome, trigger: HMTrigger)] {
+        homeStore.automations.filter { $0.trigger.isEnabled }
     }
-
-    private var lightsOnCount: Int {
-        homeStore.lightAccessories.filter { homeStore.powerState(for: $0) == true }.count
+    private var temperatureText: String {
+        guard let reading = homeStore.temperatureReadings.first else { return "—" }
+        return String(format: "%.1f°", reading.celsius)
     }
-
-    private var scenes: [(home: HMHome, actionSet: HMActionSet)] {
-        Array(homeStore.scenes.prefix(4))
+    private var rooms: [HMRoom] {
+        homeStore.homes.flatMap(homeStore.visibleRooms(in:))
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
     var body: some View {
         NavigationStack {
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 25) {
-                    header
-                    heroCard
-                    homeOverview
-                    statusMetrics
-                    quickLightingCard
-                    roomsSection
-                    scenesSection
+            ScrollViewReader { proxy in
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 22) {
+                        header
+                        statusGrid
+                        heroControl
+                        quickActions(proxy: proxy)
+                        automationsSection
+                            .id("automations")
+                        roomsSection
+                            .id("rooms")
+                        if let error = homeStore.errorMessage {
+                            errorCard(error)
+                        }
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.top, 12)
+                    .padding(.bottom, 38)
+                    .frame(maxWidth: 700)
+                    .frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 12)
-                .padding(.bottom, 112)
-                .frame(maxWidth: 760)
-                .frame(maxWidth: .infinity)
+                .background(HEMMATheme.background.ignoresSafeArea())
+                .toolbar(.hidden, for: .navigationBar)
+                .refreshable { homeStore.refresh() }
             }
-            .background(HEMMATheme.background.ignoresSafeArea())
-            .toolbar(.hidden, for: .navigationBar)
         }
         .background(HEMMATheme.background.ignoresSafeArea())
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 7) {
-                Circle().fill(HEMMATheme.amber).frame(width: 6, height: 6)
-                Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "sv_SE"))).uppercased())
-                    .font(.caption.weight(.bold))
-                    .tracking(1.8)
-                    .foregroundStyle(HEMMATheme.secondaryText)
-                Spacer()
-            }
-            Text("Hemma")
-                .font(.system(size: 38, weight: .bold, design: .rounded))
-                .tracking(-1.1)
-                .foregroundStyle(HEMMATheme.warmWhite)
-            Text("Allt hemma. Under kontroll.")
-                .font(.system(size: 16))
-                .foregroundStyle(HEMMATheme.secondaryText)
-        }
-    }
-
-    private var heroCard: some View {
-        ZStack(alignment: .bottomLeading) {
-            AsyncImage(url: RoomPhotography.livingRoom) { phase in
-                switch phase {
-                case .success(let image):
-                    image.resizable().scaledToFill()
-                default:
-                    LinearGradient(colors: [Color(red: 0.30, green: 0.22, blue: 0.16), Color(red: 0.07, green: 0.09, blue: 0.12)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                }
-            }
-            .frame(height: 230)
-            .clipped()
-            LinearGradient(colors: [.black.opacity(0.04), .black.opacity(0.18), .black.opacity(0.82)], startPoint: .top, endPoint: .bottom)
-            VStack(alignment: .leading, spacing: 8) {
-                Label(homeStore.isAuthorized ? "HEMMET ÄR ANSLUTET" : "ANSLUTER TILL DITT HEM", systemImage: "house")
-                    .font(.caption2.weight(.bold))
-                    .tracking(1.3)
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .center) {
+                Label("HomeBoard", systemImage: "house.fill")
+                    .font(.system(size: 17, weight: .bold, design: .rounded))
                     .foregroundStyle(HEMMATheme.amber)
-                Text("\(greeting), Niklas")
-                    .font(.system(size: 25, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white)
-                Text(heroSubtitle)
-                    .font(.subheadline)
-                    .foregroundStyle(.white.opacity(0.84))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(20)
-        }
-        .frame(height: 230)
-        .clipShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 27, style: .continuous)
-                .strokeBorder(.white.opacity(0.10), lineWidth: 1)
-        }
-        .shadow(color: .black.opacity(0.28), radius: 18, y: 10)
-    }
-
-    private var greeting: String {
-        let hour = Calendar.current.component(.hour, from: .now)
-        if hour < 10 { return "God morgon" }
-        if hour < 18 { return "Välkommen hem" }
-        return "God kväll"
-    }
-
-    private var heroSubtitle: String {
-        guard homeStore.isAuthorized else {
-            return homeStore.errorMessage ?? "Väntar på anslutning till Apple Hem."
-        }
-        let on = lightsOnCount
-        let total = homeStore.lightAccessories.count
-        return total == 0 ? "Ditt hem är redo när du är det." : "\(on) av \(total) lampor lyser just nu."
-    }
-
-
-    private var homeOverview: some View {
-        VStack(spacing: 11) {
-            if let reading = homeStore.temperatureReadings.first {
-                overviewInfoCard(
-                    symbol: "thermometer.medium",
-                    value: String(format: "%.1f°", reading.celsius),
-                    title: "Inomhus",
-                    detail: reading.roomName
-                )
-            }
-            overviewInfoCard(
-                symbol: "appletv",
-                value: homeStore.homeHubStatus,
-                title: "Hemhubb",
-                detail: homeStore.homeHubName
-            )
-        }
-    }
-
-    private func overviewInfoCard(symbol: String, value: String, title: String, detail: String) -> some View {
-        HStack(spacing: 11) {
-            Image(systemName: symbol)
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(HEMMATheme.amber)
-                .frame(width: 42, height: 42)
-                .background(HEMMATheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 14))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(value)
-                    .font(.headline.weight(.semibold))
-                    .foregroundStyle(HEMMATheme.warmWhite)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                Text(title)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(HEMMATheme.warmWhite)
-                Text(detail)
-                    .font(.caption2)
+                Spacer()
+                Image(systemName: "gearshape")
+                    .font(.system(size: 19, weight: .medium))
                     .foregroundStyle(HEMMATheme.secondaryText)
-                    .lineLimit(1)
             }
-            Spacer(minLength: 0)
+            .padding(.bottom, 13)
+
+            Text(Date.now.formatted(.dateTime.weekday(.wide).locale(Locale(identifier: "sv_SE"))).capitalized)
+                .font(.system(size: 34, weight: .bold, design: .rounded))
+                .tracking(-0.7)
+                .foregroundStyle(HEMMATheme.warmWhite)
+            Text(Date.now.formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "sv_SE"))).capitalized)
+                .font(.system(size: 21, weight: .semibold, design: .rounded))
+                .foregroundStyle(HEMMATheme.warmWhite.opacity(0.9))
+            HStack(spacing: 6) {
+                Image(systemName: "sunset.fill")
+                    .foregroundStyle(HEMMATheme.amber)
+                Text("Ditt hem · Apple Hem")
+                    .foregroundStyle(HEMMATheme.secondaryText)
+            }
+            .font(.caption.weight(.medium))
+            .padding(.top, 3)
         }
-        .padding(13)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(HEMMATheme.surface, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
     }
 
-    private var statusMetrics: some View {
-        HStack(spacing: 11) {
-            metricCard(value: homeStore.isAuthorized ? "\(homeStore.lightAccessories.count)" : "—", title: "Lampor", symbol: "lightbulb.fill", detail: homeStore.isAuthorized ? "\(lightsOnCount) tända" : "Ansluter")
-            metricCard(value: homeStore.isAuthorized ? "\(homeStore.roomCount)" : "—", title: "Rum", symbol: "square.grid.2x2.fill", detail: "I ditt hem")
-            metricCard(value: homeStore.isAuthorized ? "\(scenes.count)" : "—", title: "Scener", symbol: "sparkles", detail: "Snabbval")
+    private var statusGrid: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+            statusCard(symbol: "lightbulb.fill", value: homeStore.isAuthorized ? "\(lightsOn)", title: "Lampor tända", detail: homeStore.isAuthorized ? "Av \(lights.count) lampor" : "Inväntar åtkomst", highlighted: true)
+            statusCard(symbol: "square.stack.3d.up.fill", value: homeStore.isAuthorized ? "\(activeAutomations.count)" : "—", title: "Automatiseringar", detail: "Aktiva")
+            statusCard(symbol: "thermometer.medium", value: homeStore.isAuthorized ? temperatureText : "—", title: "Inomhus", detail: homeStore.temperatureReadings.first?.roomName ?? "Ingen temperaturdata")
+            statusCard(symbol: "house.fill", value: homeStore.isAuthorized ? homeStore.homeHubStatus : "—", title: "Hemstatus", detail: homeStore.isAuthorized ? homeStore.homeHubName : "Ej ansluten")
         }
     }
 
-    private func metricCard(value: String, title: String, symbol: String, detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
+    private func statusCard(symbol: String, value: String, title: String, detail: String, highlighted: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
             Image(systemName: symbol)
-                .font(.system(size: 17, weight: .semibold))
+                .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(HEMMATheme.amber)
             Text(value)
                 .font(.system(size: 27, weight: .bold, design: .rounded).monospacedDigit())
                 .foregroundStyle(HEMMATheme.warmWhite)
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
             Text(title)
-                .font(.subheadline.weight(.semibold))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(HEMMATheme.warmWhite)
             Text(detail)
-                .font(.caption2)
+                .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(HEMMATheme.secondaryText)
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(HEMMATheme.surface, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+        .frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
+        .padding(13)
+        .background(highlighted ? HEMMATheme.amber.opacity(0.11) : HEMMATheme.surface,
+                    in: RoundedRectangle(cornerRadius: 19, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 21, style: .continuous)
-                .strokeBorder(.white.opacity(0.035), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 19, style: .continuous)
+                .strokeBorder(highlighted ? HEMMATheme.amber.opacity(0.35) : .white.opacity(0.045), lineWidth: 1)
         }
     }
 
-    private var quickLightingCard: some View {
-        Button {
-            homeStore.setAllLights(homeStore.allLightsAreOn != true)
-        } label: {
-            HStack(spacing: 15) {
+    private var heroControl: some View {
+        HStack(spacing: 18) {
+            Button {
+                guard homeStore.isAuthorized else { return }
+                homeStore.setAllLights(homeStore.allLightsAreOn != true)
+            } label: {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(HEMMATheme.amber.opacity(0.15))
-                        .frame(width: 58, height: 58)
-                    Image(systemName: homeStore.allLightsAreOn == true ? "lightbulb.slash.fill" : "lightbulb.2.fill")
-                        .font(.system(size: 25, weight: .medium))
-                        .foregroundStyle(HEMMATheme.amber)
+                    Circle()
+                        .stroke(HEMMATheme.elevatedSurface, lineWidth: 8)
+                    Circle()
+                        .trim(from: 0, to: lights.isEmpty ? 0 : CGFloat(lightsOn) / CGFloat(lights.count))
+                        .stroke(AngularGradient(colors: [HEMMATheme.amber.opacity(0.35), HEMMATheme.amber, Color.orange], center: .center), style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    VStack(spacing: 5) {
+                        Image(systemName: "house.fill")
+                            .font(.system(size: 31, weight: .medium))
+                            .foregroundStyle(HEMMATheme.amber)
+                        Text("Hemmet")
+                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                            .foregroundStyle(HEMMATheme.warmWhite)
+                        Text(homeStore.isAuthorized ? "Aktivt" : "Frånkopplat")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(HEMMATheme.secondaryText)
+                    }
                 }
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(homeStore.allLightsAreOn == true ? "Släck alla lampor" : "Tänd alla lampor")
-                        .font(.headline.weight(.semibold))
-                        .foregroundStyle(HEMMATheme.warmWhite)
-                    Text("Styr belysningen i hela hemmet")
-                        .font(.caption)
-                        .foregroundStyle(HEMMATheme.secondaryText)
-                }
-                Spacer()
-                Image(systemName: "arrow.up.right")
-                    .font(.system(size: 15, weight: .semibold))
+                .frame(width: 142, height: 142)
+                .shadow(color: HEMMATheme.amber.opacity(0.12), radius: 20)
+            }
+            .buttonStyle(.plain)
+            .disabled(!homeStore.isAuthorized || lights.isEmpty || !homeStore.pendingPowerAccessoryIDs.isEmpty)
+
+            VStack(alignment: .leading, spacing: 9) {
+                Text("HEMMET JUST NU")
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(1.4)
                     .foregroundStyle(HEMMATheme.amber)
+                Text(homeStore.isAuthorized ? "\(lightsOn) av \(lights.count) lampor lyser" : "Anslut till Apple Hem")
+                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+                    .foregroundStyle(HEMMATheme.warmWhite)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Tryck på huset för att växla belysningen i hela hemmet.")
+                    .font(.caption)
+                    .foregroundStyle(HEMMATheme.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(17)
-            .background(
-                LinearGradient(colors: [HEMMATheme.elevatedSurface, HEMMATheme.surface], startPoint: .topLeading, endPoint: .bottomTrailing),
-                in: RoundedRectangle(cornerRadius: 23, style: .continuous)
-            )
-            .overlay {
-                RoundedRectangle(cornerRadius: 23, style: .continuous)
-                    .strokeBorder(HEMMATheme.amber.opacity(0.13), lineWidth: 1)
-            }
+            Spacer(minLength: 0)
         }
-        .buttonStyle(.plain)
-        .disabled(!homeStore.isAuthorized || !homeStore.lightAccessories.contains { $0.isReachable } || !homeStore.pendingPowerAccessoryIDs.isEmpty)
+        .padding(16)
+        .frame(maxWidth: .infinity)
+        .background(HEMMATheme.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(HEMMATheme.amber.opacity(0.12), lineWidth: 1)
+        }
     }
 
-    private var roomsSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            sectionHeader("Favoritrum", subtitle: "Dina viktigaste rum", action: "Alla rum")
-            if !homeStore.favoriteRooms.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 12) {
-                        ForEach(homeStore.favoriteRooms, id: \HMRoom.uniqueIdentifier) { room in
-                            roomTile(room)
-                        }
-                    }
-                    .padding(.vertical, 2)
-                }
-            } else if !allRooms.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 12) {
-                        ForEach(Array(allRooms.prefix(5)), id: \.uniqueIdentifier) { room in
-                            roomTile(room)
-                        }
-                    }
-                    .padding(.vertical, 2)
-                }
-            } else {
-                emptyRoomsCard
+    private func quickActions(proxy: ScrollViewProxy) -> some View {
+        HStack(spacing: 10) {
+            quickAction("Belysning", symbol: "lightbulb.fill") {
+                withAnimation(.easeInOut(duration: 0.25)) { proxy.scrollTo("rooms", anchor: .top) }
+            }
+            quickAction("Automationer", symbol: "square.stack.3d.up.fill") {
+                withAnimation(.easeInOut(duration: 0.25)) { proxy.scrollTo("automations", anchor: .top) }
+            }
+            quickAction("Rum", symbol: "square.grid.2x2.fill") {
+                withAnimation(.easeInOut(duration: 0.25)) { proxy.scrollTo("rooms", anchor: .top) }
             }
         }
     }
 
-    private func roomTile(_ room: HMRoom) -> some View {
-        NavigationLink {
-            RoomDetailView(room: room, store: homeStore)
-        } label: {
-            ZStack(alignment: .bottomLeading) {
-                AsyncImage(url: RoomPhotography.image(for: room.name)) { phase in
-                    switch phase {
-                    case .success(let image): image.resizable().scaledToFill()
-                    default: roomGradient(for: room.name)
-                    }
-                }
-                .frame(width: 166, height: 142)
-                .clipped()
-                LinearGradient(colors: [.clear, .black.opacity(0.78)], startPoint: .center, endPoint: .bottom)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(room.name)
-                        .font(.headline.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                    HStack(spacing: 5) {
-                        Image(systemName: "lightbulb.fill").font(.caption2)
-                        Text("\(room.accessories.filter(homeStore.isLight).count) lampor").font(.caption)
-                    }
-                    .foregroundStyle(.white.opacity(0.82))
-                }
-                .padding(14)
+    private func quickAction(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                Image(systemName: symbol)
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(HEMMATheme.amber)
+                Text(title)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(HEMMATheme.warmWhite)
+                    .lineLimit(1)
             }
-            .frame(width: 166, height: 142)
-            .clipShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 21, style: .continuous)
-                    .strokeBorder(.white.opacity(0.10), lineWidth: 1)
-            }
-            .shadow(color: .black.opacity(0.22), radius: 10, y: 5)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 13)
+            .background(HEMMATheme.surface, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
         }
         .buttonStyle(.plain)
     }
 
-    private var emptyRoomsCard: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "door.left.hand.open").font(.title2).foregroundStyle(HEMMATheme.amber)
-            Text(homeStore.isAuthorized ? "Dina rum visas här när de har hittats i Apple Hem." : "Anslut till Apple Hem för att visa dina rum.")
-                .font(.subheadline)
-                .foregroundStyle(HEMMATheme.secondaryText)
-        }
-        .padding(17)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(HEMMATheme.surface, in: RoundedRectangle(cornerRadius: 20))
-    }
-
-    private var scenesSection: some View {
-        VStack(alignment: .leading, spacing: 13) {
-            sectionHeader("Scener", subtitle: "Stämning med ett tryck", action: "Visa alla")
-            if scenes.isEmpty {
-                HStack(spacing: 12) {
-                    Image(systemName: "sparkles").font(.title2).foregroundStyle(HEMMATheme.amber)
-                    Text("Dina Apple Hem-scener visas här när de finns tillgängliga.")
-                        .font(.subheadline)
-                        .foregroundStyle(HEMMATheme.secondaryText)
-                }
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(HEMMATheme.surface, in: RoundedRectangle(cornerRadius: 20))
+    private var automationsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeading("Aktiva automatiseringar", count: activeAutomations.count)
+            if activeAutomations.isEmpty {
+                emptyCard("Inga aktiva automatiseringar just nu.", symbol: "bolt")
             } else {
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                    ForEach(Array(scenes.enumerated()), id: \.offset) { _, item in
-                        Button {
-                            homeStore.activate(item.actionSet, in: item.home)
-                        } label: {
-                            HStack(spacing: 10) {
-                                Image(systemName: "sparkles")
-                                    .foregroundStyle(HEMMATheme.amber)
-                                Text(item.actionSet.name)
+                VStack(spacing: 0) {
+                    ForEach(Array(activeAutomations.prefix(5)), id: \.trigger.uniqueIdentifier) { item in
+                        HStack(spacing: 11) {
+                            Image(systemName: "bolt.fill")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(HEMMATheme.amber)
+                                .frame(width: 34, height: 34)
+                                .background(HEMMATheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 11))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(item.trigger.name)
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(HEMMATheme.warmWhite)
                                     .lineLimit(1)
-                                Spacer(minLength: 0)
-                                if homeStore.isScenePending(item.actionSet) {
-                                    ProgressView().tint(HEMMATheme.amber)
-                                }
+                                Text(item.home.name)
+                                    .font(.caption2)
+                                    .foregroundStyle(HEMMATheme.secondaryText)
                             }
-                            .padding(13)
-                            .background(HEMMATheme.surface, in: RoundedRectangle(cornerRadius: 16))
+                            Spacer()
+                            Circle().fill(Color.green).frame(width: 7, height: 7)
+                            if homeStore.isTriggerPending(item.trigger) {
+                                ProgressView().tint(HEMMATheme.amber)
+                            } else {
+                                Image(systemName: "checkmark")
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(Color.green)
+                            }
                         }
-                        .buttonStyle(.plain)
-                        .disabled(homeStore.isScenePending(item.actionSet))
+                        .padding(.vertical, 11)
+                        if item.trigger.uniqueIdentifier != activeAutomations.prefix(5).last?.trigger.uniqueIdentifier {
+                            Divider().overlay(.white.opacity(0.05))
+                        }
+                    }
+                }
+                .padding(.horizontal, 14)
+                .background(HEMMATheme.surface, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+            }
+        }
+    }
+
+    private var roomsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeading("Lampor just nu", count: lightsOn)
+            if rooms.isEmpty {
+                emptyCard(homeStore.isAuthorized ? "Inga rum hittades i Apple Hem." : "Anslut till Apple Hem för att visa rum.", symbol: "lightbulb")
+            } else {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                    ForEach(rooms, id: \.uniqueIdentifier) { room in
+                        roomCard(room)
                     }
                 }
             }
         }
     }
 
-    private func sectionHeader(_ title: String, subtitle: String, action: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title)
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(HEMMATheme.warmWhite)
-                Spacer()
-                Text(action)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(HEMMATheme.amber)
+    private func roomCard(_ room: HMRoom) -> some View {
+        let roomLights = room.accessories.filter(homeStore.isLight)
+        let onCount = roomLights.filter { homeStore.powerState(for: $0) == true }.count
+        let isOn = onCount > 0
+        return NavigationLink {
+            RoomDetailView(room: room, store: homeStore)
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "lightbulb.fill")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(isOn ? HEMMATheme.amber : HEMMATheme.secondaryText)
+                    .frame(width: 38, height: 38)
+                    .background(isOn ? HEMMATheme.amber.opacity(0.13) : HEMMATheme.elevatedSurface, in: RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(room.name)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HEMMATheme.warmWhite)
+                        .lineLimit(1)
+                    Text(roomLights.isEmpty ? "Inga lampor" : "\(onCount) av \(roomLights.count) tända")
+                        .font(.caption2)
+                        .foregroundStyle(HEMMATheme.secondaryText)
+                }
+                Spacer(minLength: 0)
             }
-            Text(subtitle)
-                .font(.caption)
+            .padding(12)
+            .background(HEMMATheme.surface, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 17, style: .continuous)
+                    .strokeBorder(isOn ? HEMMATheme.amber.opacity(0.14) : .white.opacity(0.035), lineWidth: 1)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func sectionHeading(_ title: String, count: Int) -> some View {
+        HStack {
+            Text(title)
+                .font(.system(size: 17, weight: .bold, design: .rounded))
+                .foregroundStyle(HEMMATheme.warmWhite)
+            Spacer()
+            Text("\(count)")
+                .font(.caption.weight(.bold).monospacedDigit())
                 .foregroundStyle(HEMMATheme.secondaryText)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(HEMMATheme.elevatedSurface, in: Capsule())
         }
     }
 
-    private func roomGradient(for name: String) -> LinearGradient {
-        let key = name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
-        let colors: [Color]
-        if key.contains("kok") {
-            colors = [Color(red: 0.45, green: 0.28, blue: 0.16), Color(red: 0.13, green: 0.11, blue: 0.10)]
-        } else if key.contains("vard") || key.contains("living") {
-            colors = [Color(red: 0.26, green: 0.35, blue: 0.36), Color(red: 0.10, green: 0.15, blue: 0.17)]
-        } else if key.contains("sov") || key.contains("bed") {
-            colors = [Color(red: 0.25, green: 0.28, blue: 0.42), Color(red: 0.10, green: 0.11, blue: 0.18)]
-        } else {
-            colors = [Color(red: 0.34, green: 0.29, blue: 0.23), Color(red: 0.12, green: 0.12, blue: 0.13)]
-        }
-        return LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+    private func emptyCard(_ message: String, symbol: String) -> some View {
+        Label(message, systemImage: symbol)
+            .font(.caption)
+            .foregroundStyle(HEMMATheme.secondaryText)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .background(HEMMATheme.surface, in: RoundedRectangle(cornerRadius: 17))
     }
 
-    private func roomSymbol(for name: String) -> String {
-        let key = name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
-        if key.contains("kok") { return "fork.knife" }
-        if key.contains("sov") || key.contains("bed") { return "bed.double.fill" }
-        if key.contains("bad") || key.contains("bath") { return "shower.fill" }
-        if key.contains("hall") { return "door.left.hand.open" }
-        return "sofa.fill"
+    private func errorCard(_ message: String) -> some View {
+        Label(message, systemImage: "exclamationmark.triangle.fill")
+            .font(.caption)
+            .foregroundStyle(.orange)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .background(HEMMATheme.surface, in: RoundedRectangle(cornerRadius: 16))
     }
 }
