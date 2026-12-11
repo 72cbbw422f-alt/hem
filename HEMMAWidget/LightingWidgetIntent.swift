@@ -119,19 +119,19 @@ private final class WidgetHomeKitController: NSObject, HMHomeManagerDelegate {
         let waiterID = UUID()
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             readyWaiters[waiterID] = continuation
-        }
 
-        // Do not leave a widget action waiting forever if HomeKit never
-        // completes its initial home load. Remove before resuming so a late
-        // delegate callback cannot resume the continuation a second time.
-        Task { @MainActor [weak self] in
-            do {
-                try await Task.sleep(nanoseconds: 15_000_000_000)
-            } catch {
-                return
+            // Do not leave a widget action waiting forever if HomeKit never
+            // completes its initial home load. Remove before resuming so a
+            // late delegate callback cannot resume it a second time.
+            Task { @MainActor [weak self] in
+                do {
+                    try await Task.sleep(nanoseconds: 15_000_000_000)
+                } catch {
+                    return
+                }
+                guard let continuation = self?.readyWaiters.removeValue(forKey: waiterID) else { return }
+                continuation.resume(throwing: WidgetLightingError.timedOut)
             }
-            guard let continuation = self?.readyWaiters.removeValue(forKey: waiterID) else { return }
-            continuation.resume(throwing: WidgetLightingError.timedOut)
         }
     }
 
