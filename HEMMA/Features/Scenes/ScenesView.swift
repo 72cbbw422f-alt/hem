@@ -32,7 +32,7 @@ struct ScenesView: View {
                     if store.isLoading {
                         message("Ansluter till Apple Hem", detail: "Hämtar dina scener och automatiseringar.")
                     } else if !store.isAuthorized {
-                        message("Åtkomst till Apple Hem saknas", detail: "Tillåt HEMMA att komma åt ditt hem i iPhone-inställningarna och försök igen.")
+                        message("Åtkomst till Apple Hem saknas", detail: "Tillåt HomeBoard att komma åt ditt hem i iPhone-inställningarna och försök igen.")
                     } else if showingAutomations {
                         automationsContent
                     } else {
@@ -132,7 +132,7 @@ struct ScenesView: View {
                 ForEach(store.automations, id: \.trigger.uniqueIdentifier) { item in
                     automationCard(item.trigger, homeName: item.home.name)
                 }
-                Text("Automatiseringarna hanteras av Apple Hem. HEMMA ändrar bara om de är aktiva eller inaktiva.")
+                Text("Automatiseringarna hanteras av Apple Hem. HomeBoard visar status och låter dig aktivera eller pausa dem.")
                     .font(.caption)
                     .foregroundStyle(HEMMATheme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
