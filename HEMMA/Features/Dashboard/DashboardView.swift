@@ -3,6 +3,7 @@ import HomeKit
 
 struct DashboardView: View {
     @EnvironmentObject private var homeStore: HomeKitStore
+    @StateObject private var weatherService = HemmaWeatherService()
 
     private var lights: [HMAccessory] { homeStore.lightAccessories }
     private var lightsOn: Int { lights.filter { homeStore.powerState(for: $0) == true }.count }
@@ -43,10 +44,14 @@ struct DashboardView: View {
                 }
                 .background(HEMMATheme.background.ignoresSafeArea())
                 .toolbar(.hidden, for: .navigationBar)
-                .refreshable { homeStore.refresh() }
+                .refreshable {
+                    homeStore.refresh()
+                    await weatherService.refresh()
+                }
             }
         }
         .background(HEMMATheme.background.ignoresSafeArea())
+        .task { await weatherService.refresh() }
     }
 
     private var header: some View {
@@ -69,11 +74,25 @@ struct DashboardView: View {
             Text(Date.now.formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "sv_SE"))).capitalized)
                 .font(.system(size: 21, weight: .semibold, design: .rounded))
                 .foregroundStyle(HEMMATheme.warmWhite.opacity(0.9))
-            HStack(spacing: 6) {
-                Image(systemName: "sunset.fill")
+            HStack(spacing: 9) {
+                Image(systemName: weatherService.snapshot?.symbol ?? "cloud.sun.fill")
                     .foregroundStyle(HEMMATheme.amber)
-                Text("Ditt hem · Apple Hem")
-                    .foregroundStyle(HEMMATheme.secondaryText)
+                if let weather = weatherService.snapshot {
+                    Text(String(format: "%.0f°", weather.temperature))
+                        .foregroundStyle(HEMMATheme.warmWhite)
+                    Text(weather.description)
+                        .foregroundStyle(HEMMATheme.secondaryText)
+                    Text("·")
+                        .foregroundStyle(HEMMATheme.secondaryText)
+                    Image(systemName: "wind")
+                        .foregroundStyle(HEMMATheme.secondaryText)
+                    Text(String(format: "%.0f m/s", weather.windSpeed))
+                        .foregroundStyle(HEMMATheme.secondaryText)
+                } else {
+                    Text(weatherService.isLoading ? "Hämtar väder…" : "Väder ej tillgängligt")
+                        .foregroundStyle(HEMMATheme.secondaryText)
+                }
+                Spacer(minLength: 0)
             }
             .font(.caption.weight(.medium))
             .padding(.top, 3)
