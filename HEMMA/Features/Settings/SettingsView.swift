@@ -7,7 +7,7 @@ struct SettingsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    Text("Inställningar")
+                    Text("HomeBoard")
                         .font(.largeTitle.bold())
                         .foregroundStyle(HEMMATheme.warmWhite)
 
@@ -42,10 +42,10 @@ struct SettingsView: View {
                     .background(HEMMATheme.surface, in: RoundedRectangle(cornerRadius: HEMMATheme.cardRadius))
 
                     VStack(alignment: .leading, spacing: 10) {
-                        Label("Så fungerar HEMMA", systemImage: "info.circle")
+                        Label("Så fungerar HomeBoard", systemImage: "info.circle")
                             .font(.headline)
                             .foregroundStyle(HEMMATheme.warmWhite)
-                        Text("HEMMA använder Apple Hem som enda källa för enheter och status. Dina Matter-tillbehör fortsätter att vara parkopplade via Apples Hem-app. HEMMA skapar ingen separat kopia av ditt smarta hem.")
+                        Text("HomeBoard använder Apple Hem som källa för enheter och status. Dina Matter-tillbehör fortsätter att vara parkopplade via Apples Hem-app. HomeBoard skapar ingen separat kopia av ditt smarta hem.")
                             .font(.subheadline)
                             .foregroundStyle(HEMMATheme.secondaryText)
                             .fixedSize(horizontal: false, vertical: true)
@@ -60,7 +60,7 @@ struct SettingsView: View {
                             .padding(.horizontal, 4)
                     }
 
-                    Text("HEMMA · Första versionen")
+                    Text("HOMEBOARD · VERSION 1.0")
                         .font(.caption)
                         .foregroundStyle(HEMMATheme.secondaryText)
                         .frame(maxWidth: .infinity)
